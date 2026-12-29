@@ -1,5 +1,7 @@
 # NeuralAudio PNAM
 
+**[PNAM File Specification](PNAM_FILE_SPECIFICATION.md)** — Technical reference for the `.pnam` model format, architectures, weights, controls, and Linear Volume.
+
 This is [DLC86's fork](https://github.com/DLC86/NeuralAudio) of
 [Mike Oliphant's NeuralAudio](https://github.com/mikeoliphant/NeuralAudio).
 The upstream project is a fast, portable C++ library for neural amp models,
