@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 # The NeuralAudio version. NeuralAudio::GetVersion() reports it.
-project(NeuralAudio VERSION 0.2.0)
+project(NeuralAudio VERSION 0.2.1)
 
 option(BUILD_PNAM_TESTS "Build PNAM regression tests and example" ON)
 

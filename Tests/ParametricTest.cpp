@@ -75,6 +75,53 @@ void TestFaveroPNAM(NeuralAudio::NeuralModelLoader& loader) {
     Check(rejected, "Favero truncated WaveNet weights accepted");
 }
 
+void TestLearnedConditioners(const nlohmann::json& base, NeuralAudio::NeuralModelLoader& loader) {
+    for(const auto& [name,coeff] : std::vector<std::pair<std::string,std::vector<float>>>{
+        {"LearnablePReLU",{.35f}},{"ParametricSwish",{.6f}},{"ParametricSoftplus",{.6f}},
+        {"AdaptiveTanh",{.9f,.6f}},{"Rational",{.9f,.1f,.3f}},{"Spline",{.1f,-.2f,.3f,.1f,-.1f}}}) {
+        auto packed=base;
+        packed["architecture"]="ParametricSlimmableContainer";
+        packed["config"]["hypernet"]["activation"]=name;
+        packed["weights"]=nlohmann::json::array();
+        for(auto& branch:packed["config"]["submodels"]) {
+            const size_t offset=branch["weight_offset"], count=branch["weight_count"];
+            const auto weights=base["weights"].get<std::vector<float>>();
+            std::vector<float> values(weights.begin()+offset,weights.begin()+offset+count);
+            size_t cursor=branch["base_weight_count"];
+            int in=3;
+            auto& hyper=branch["config"]["hypernet"];
+            hyper["activation"]=name;
+            for(int hidden:hyper["hidden_sizes"].get<std::vector<int>>()) {
+                cursor+=hidden*(in+1);
+                values.insert(values.begin()+cursor,coeff.begin(),coeff.end());
+                cursor+=coeff.size(); in=hidden;
+            }
+            branch["weight_offset"]=packed["weights"].size();
+            branch["weight_count"]=values.size();
+            for(float v:values) packed["weights"].push_back(v);
+        }
+        for(int side=0;side<2;++side) {
+            const auto& branch=packed["config"]["submodels"][side];
+            auto single=packed;
+            single["architecture"]=branch["architecture"];
+            single["config"]=branch["config"];
+            single["weights"]=nlohmann::json::array();
+            const size_t offset=branch["weight_offset"], count=branch["weight_count"];
+            for(size_t j=0;j<count;++j) single["weights"].push_back(packed["weights"][offset+j]);
+            auto model=Load(packed,loader), reference=Load(single,loader);
+            model->SetQualityScaleFactor(float(side));
+            model->SetOutputMode(OutputMode::Raw);reference->SetOutputMode(OutputMode::Raw);
+            model->SetControlValues(std::vector<float>{2,1});
+            reference->SetControlValues(std::vector<float>{2,1});
+            model->Prewarm(); reference->Prewarm();
+            std::vector<float> x(1024,.1f), y(1024), z(1024);
+            model->Process(x.data(),y.data(),x.size()); reference->Process(x.data(),z.data(),x.size());
+            for(size_t j=0;j<x.size();++j)
+                Check(std::isfinite(y[j]) && std::abs(y[j]-z[j])<2e-5f,"Learned conditioner packed/standalone mismatch");
+        }
+    }
+}
+
 void TestOutputVolume(const nlohmann::json& base, NeuralAudio::NeuralModelLoader& loader) {
     auto source=base;
     const nlohmann::json curve={{"schema_version",1},{"name","Volume"},{"index",1},
@@ -551,6 +598,7 @@ int main(int argc, char** argv) {
 #endif
         loader.SetDefaultMaxAudioBufferSize(257);
         TestOutputVolume(Read(dir/"hyper_a2_low_rank.nam"),loader);
+        TestLearnedConditioners(Read(dir/"hyper_a2_low_rank.nam"),loader);
         {
             auto model = Load(Read(dir/"hyper_a2_low_rank.nam"), loader);
             Check(model->GetOutputMode() == OutputMode::Auto,

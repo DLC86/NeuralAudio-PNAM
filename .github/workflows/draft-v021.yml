@@ -1,4 +1,4 @@
-name: NeuralAudio 0.2.0 draft
+name: NeuralAudio 0.2.1 draft
 on:
   push:
     branches: [main]
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: neuralaudio-020-draft
+  group: neuralaudio-021-draft
   cancel-in-progress: true
 env:
   GH_REPO: ${{ github.repository }}
@@ -25,12 +25,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          grep -Fx 'project(NeuralAudio VERSION 0.2.0)' CMakeLists.txt
-          if gh release view v0.2.0 --json isDraft --jq .isDraft > draft-state; then
+          grep -Fx 'project(NeuralAudio VERSION 0.2.1)' CMakeLists.txt
+          if gh release view v0.2.1 --json isDraft --jq .isDraft > draft-state; then
             test "$(cat draft-state)" = true
-            gh release edit v0.2.0 --draft --target "$GITHUB_SHA" --notes-file docs/release-0.2.0.md
+            gh release edit v0.2.1 --draft --target "$GITHUB_SHA" --notes-file docs/release-0.2.1.md
           else
-            gh release create v0.2.0 --draft --target "$GITHUB_SHA" --title 'NeuralAudio PNAM 0.2.0' --notes-file docs/release-0.2.0.md
+            gh release create v0.2.1 --draft --target "$GITHUB_SHA" --title 'NeuralAudio PNAM 0.2.1' --notes-file docs/release-0.2.1.md
           fi
   native:
     needs: prepare-draft
@@ -127,18 +127,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh release view v0.2.0 --json isDraft --jq .isDraft)" = true
-          test "$(gh release view v0.2.0 --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+          test "$(gh release view v0.2.1 --json isDraft --jq .isDraft)" = true
+          test "$(gh release view v0.2.1 --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
           assets=()
           for platform in linux-x64 linux-arm64 macos-arm64 macos-x64 rpi4-arm64 rpi5-arm64; do
-            path="packages/NeuralAudio-0.2.0-$platform.tar.gz"
+            path="packages/NeuralAudio-0.2.1-$platform.tar.gz"
             test -s "$path"
             tar -tzf "$path" > /dev/null
             assets+=("$path")
           done
-          path=packages/NeuralAudio-0.2.0-windows-x64.zip
+          path=packages/NeuralAudio-0.2.1-windows-x64.zip
           test -s "$path"
           python3 -m zipfile -t "$path"
           assets+=("$path")
-          gh release upload v0.2.0 "${assets[@]}" --clobber
-          test "$(gh release view v0.2.0 --json isDraft --jq .isDraft)" = true
+          gh release upload v0.2.1 "${assets[@]}" --clobber
+          test "$(gh release view v0.2.1 --json isDraft --jq .isDraft)" = true
